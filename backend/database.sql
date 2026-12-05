@@ -38,10 +38,6 @@ CREATE TABLE users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- ==========================================
--- DATA AWAL (SEEDING SESUAI DESAIN FIGMA)
--- ==========================================
-
 -- Data Admin default
 INSERT INTO users (name, email, password, role) VALUES 
 ('Admin GH', 'admin@ghmonitor.local', 'admin123', 'Administrator');

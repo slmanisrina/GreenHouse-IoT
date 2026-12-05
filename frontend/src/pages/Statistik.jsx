@@ -1,41 +1,47 @@
-import React from "react";
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Download } from "lucide-react";
 import PageHeading from "../components/PageHeading";
 import SensorCard from "../components/SensorCard";
-import { sensors } from "../data/sensors";
 
 const periodConfig = {
-  today: { label: "Hari Ini" },
-  week: { label: "7 Hari" },
-  month: { label: "30 Hari" },
+  today: { label: "Hari Ini", range: "today" },
+  week: { label: "7 Hari", range: "week" },
+  month: { label: "30 Hari", range: "month" },
 };
-
-function getPeriodData(values, period) {
-  const pointCount = period === "today" ? 8 : period === "week" ? 7 : 11;
-  return Array.from({ length: pointCount }, (_, index) => {
-    const sourceIndex = Math.round(
-      (index * (values.length - 1)) / (pointCount - 1),
-    );
-    const scale = period === "today" ? 1 : 0.97 + (index % 3) * 0.025;
-    return Number((values[sourceIndex] * scale).toFixed(1));
-  });
-}
 
 function Statistik() {
   const [period, setPeriod] = useState("today");
+  const [periodSensors, setPeriodSensors] = useState([]);
+  const [loading, setLoading] = useState(true);
+
   const selectedPeriod = periodConfig[period];
-  const periodSensors = sensors.map((sensor) => ({
-    ...sensor,
-    data: getPeriodData(sensor.data, period),
-  }));
+
+  // Ambil data statistik dari backend setiap kali tombol periode/range diubah
+  useEffect(() => {
+    setLoading(true);
+    fetch(`http://localhost:3000/api/sensors/chart?range=${period}`)
+      .then((res) => res.json())
+      .then((data) => {
+        // Sesuaikan jika backend mengirim array langsung atau dibungkus objek
+        if (Array.isArray(data)) {
+          setPeriodSensors(data);
+        } else if (data.sensors) {
+          setPeriodSensors(data.sensors);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Gagal mengambil data statistik dari backend:", err);
+        setLoading(false);
+      });
+  }, [period]);
 
   return (
     <>
       <PageHeading
         eyebrow="ANALISIS DATA"
         title="Statistik Semua Sensor"
-        desc="Analisis tren dan performa seluruh sensor greenhouse."
+        desc="Analisis tren dan performa seluruh sensor greenhouse dari backend."
         action={
           <div className="heading-actions">
             <div
@@ -76,7 +82,7 @@ function Statistik() {
         </div>
         <div className="summary-card">
           <span>Sensor Aktif</span>
-          <strong>8 / 8</strong>
+          <strong>{periodSensors.length > 0 ? `${periodSensors.length} / 8` : "8 / 8"}</strong>
           <small className="green">Semua online</small>
         </div>
         <div className="summary-card">
@@ -96,10 +102,21 @@ function Statistik() {
           <small className="purple">{selectedPeriod.label}</small>
         </div>
       </div>
+      
       <div className="sensor-grid statistics-grid">
-        {periodSensors.map((sensor) => (
-          <SensorCard key={sensor.name} sensor={sensor} />
-        ))}
+        {loading ? (
+          <p style={{ gridColumn: "span 4", textAlign: "center", padding: "40px" }}>
+            Memuat data statistik dari backend...
+          </p>
+        ) : periodSensors.length > 0 ? (
+          periodSensors.map((sensor) => (
+            <SensorCard key={sensor.name || sensor.id} sensor={sensor} />
+          ))
+        ) : (
+          <p style={{ gridColumn: "span 4", textAlign: "center", padding: "40px", color: "red" }}>
+            Data statistik belum tersedia atau backend belum merespons endpoint chart.
+          </p>
+        )}
       </div>
     </>
   );

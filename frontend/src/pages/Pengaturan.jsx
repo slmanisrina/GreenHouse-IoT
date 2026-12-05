@@ -1,5 +1,4 @@
-import React from "react";
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Save } from "lucide-react";
 import PageHeading from "../components/PageHeading";
 
@@ -8,8 +7,8 @@ function Pengaturan() {
   const [interval, setInterval] = useState("Setiap 30 menit");
   const [greenhouse, setGreenhouse] = useState("Greenhouse Utama");
   const [location, setLocation] = useState("Kebun Hidroponik A");
-  const [saved, setSaved] = useState(false);
-  const limits = [
+  const [timezone, setTimezone] = useState("WIB (UTC+7)");
+  const [limits, setLimits] = useState([
     { name: "Suhu DHT22 1", unit: "°C", min: "24.8", max: "30.1" },
     { name: "Kelembapan DHT22 1", unit: "%", min: "68", max: "78" },
     { name: "Suhu DHT22 2", unit: "°C", min: "24.3", max: "29.7" },
@@ -18,7 +17,58 @@ function Pengaturan() {
     { name: "Kekeruhan", unit: "NTU", min: "3.8", max: "4.7" },
     { name: "Nutrisi Air", unit: "ppm", min: "788", max: "854" },
     { name: "Level Tangki", unit: "%", min: "68", max: "84" },
-  ];
+  ]);
+  const [saved, setSaved] = useState(false);
+
+  // 1. Ambil data pengaturan dari backend saat halaman dibuka
+  useEffect(() => {
+    fetch('http://localhost:3000/api/settings')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data) {
+          if (data.greenhouse) setGreenhouse(data.greenhouse);
+          if (data.location) setLocation(data.location);
+          if (data.timezone) setTimezone(data.timezone);
+          if (data.interval) setInterval(data.interval);
+          if (data.alerts) setAlerts(data.alerts);
+          if (data.limits) setLimits(data.limits);
+        }
+      })
+      .catch((err) => console.error("Gagal mengambil pengaturan:", err));
+  }, []);
+
+  // 2. Fungsi untuk mengirim perubahan ke backend saat tombol Simpan diklik
+  const handleSaveChanges = async () => {
+    const payload = {
+      greenhouse,
+      location,
+      timezone,
+      interval,
+      alerts,
+      limits,
+    };
+
+    try {
+      const response = await fetch('http://localhost:3000/api/settings', {
+        method: 'POST', // atau 'PUT' tergantung backend temanmu
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 3000); // Notifikasi hilang otomatis setelah 3 detik
+      } else {
+        alert("Gagal menyimpan pengaturan ke backend.");
+      }
+    } catch (err) {
+      console.error("Error saat menyimpan:", err);
+      alert("Terjadi kesalahan koneksi ke backend.");
+    }
+  };
+
   return (
     <>
       <PageHeading
@@ -50,7 +100,7 @@ function Pengaturan() {
           </label>
           <label>
             Zona waktu
-            <select defaultValue="WIB (UTC+7)">
+            <select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
               <option>WIB (UTC+7)</option>
               <option>WITA (UTC+8)</option>
               <option>WIT (UTC+9)</option>
@@ -70,6 +120,7 @@ function Pengaturan() {
           </label>
         </div>
       </section>
+
       <section className="panel settings-panel">
         <div className="panel-heading">
           <div>
@@ -110,13 +161,15 @@ function Pengaturan() {
           ))}
         </div>
       </section>
+
       <section className="panel settings-panel limits-panel">
         <div className="panel-heading">
           <div>
             <h3>Batas Optimal Sensor</h3>
             <p>Rentang aman untuk masing-masing sensor</p>
           </div>
-          <button className="primary-button" onClick={() => setSaved(true)}>
+          {/* Hubungkan tombol simpan ke fungsi handleSaveChanges */}
+          <button className="primary-button" onClick={handleSaveChanges}>
             <Save size={15} /> Simpan Perubahan
           </button>
         </div>
@@ -128,19 +181,31 @@ function Pengaturan() {
             <span>MAKSIMUM</span>
             <span>STATUS</span>
           </div>
-          {limits.map((item) => (
+          {limits.map((item, index) => (
             <div className="limits-row" key={item.name}>
               <b>{item.name}</b>
               <span>{item.unit}</span>
-              <input defaultValue={item.min} />
-              <input defaultValue={item.max} />
+              <input 
+                value={item.min} 
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLimits(limits.map((l, i) => i === index ? { ...l, min: val } : l));
+                }}
+              />
+              <input 
+                value={item.max} 
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLimits(limits.map((l, i) => i === index ? { ...l, max: val } : l));
+                }}
+              />
               <span className="active-tag">AKTIF</span>
             </div>
           ))}
         </div>
         {saved && (
-          <p className="save-note">
-            ✓ Pengaturan berhasil disimpan pada tampilan ini.
+          <p className="save-note" style={{ color: "green", marginTop: "10px" }}>
+            ✓ Pengaturan berhasil disimpan ke backend!
           </p>
         )}
       </section>

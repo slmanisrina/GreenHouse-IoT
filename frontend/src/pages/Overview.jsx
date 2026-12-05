@@ -1,12 +1,39 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Camera, Download } from "lucide-react";
 import Chart from "react-apexcharts";
 import PageHeading from "../components/PageHeading";
 import SensorCard from "../components/SensorCard";
 import SensorTable from "../components/SensorTable";
-import { sensors, chartBase } from "../data/sensors";
+import { chartBase } from "../data/sensors"; // chartBase tetap bisa dipakai
 
 function Overview() {
+  // State untuk menampung data sensor dari backend
+  const [sensorsData, setSensorsData] = useState([]);
+  const [chartSeries, setChartSeries] = useState([
+    { name: "Suhu", data: [] },
+    { name: "Kelembapan", data: [] }
+  ]);
+  const [loading, setLoading] = useState(true);
+
+  // Ambil data dari backend saat halaman pertama kali dimuat
+  useEffect(() => {
+    fetch('http://localhost:3000/api/sensors/latest')
+      .then((res) => res.json())
+      .then((data) => {
+        // Sesuaikan dengan format data yang dikirim oleh backend temanmu
+        // Jika backend mengirim array sensor langsung:
+        setSensorsData(data);
+        
+        // Contoh jika data chart juga mau di-update dari backend:
+        // (Bisa disesuaikan jika endpoint chart berbeda, misal /api/sensors/chart)
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Gagal mengambil data dari backend:", err);
+        setLoading(false);
+      });
+  }, []);
+
   const summary = [
     {
       label: "Koneksi Sensor",
@@ -16,7 +43,7 @@ function Overview() {
     },
     {
       label: "Sensor Terpasang",
-      value: "8 / 8",
+      value: `${sensorsData.length > 0 ? sensorsData.length : 8} / 8`,
       note: "Semua aktif",
       color: "green",
     },
@@ -33,18 +60,20 @@ function Overview() {
       color: "purple",
     },
   ];
+
   return (
     <>
       <PageHeading
         eyebrow="MONITORING GREENHOUSE"
         title="Ringkasan Kondisi"
-        desc="Pantau kondisi greenhouse secara real-time."
+        desc="Pantau kondisi greenhouse secara real-time dari backend."
         action={
           <button className="primary-button">
             <Download size={16} /> Ekspor Data
           </button>
         }
       />
+      
       <div className="summary-grid">
         {summary.map((item) => (
           <div className="summary-card" key={item.label}>
@@ -54,11 +83,24 @@ function Overview() {
           </div>
         ))}
       </div>
+
+      {/* Grid Sensor Card */}
       <div className="sensor-grid">
-        {sensors.map((s) => (
-          <SensorCard key={s.name} sensor={s} compact />
-        ))}
+        {loading ? (
+          <p style={{ gridColumn: "span 4", textAlign: "center", padding: "20px" }}>
+            Memuat data sensor dari backend...
+          </p>
+        ) : sensorsData.length > 0 ? (
+          sensorsData.map((s) => (
+            <SensorCard key={s.name || s.id} sensor={s} compact />
+          ))
+        ) : (
+          <p style={{ gridColumn: "span 4", textAlign: "center", padding: "20px", color: "red" }}>
+            Gagal terhubung ke backend atau data kosong. Pastikan backend aktif di port 3000.
+          </p>
+        )}
       </div>
+
       <section className="panel overview-chart">
         <div className="panel-heading">
           <div>
@@ -66,7 +108,7 @@ function Overview() {
             <p>Perbandingan suhu dan kelembapan 24 jam terakhir</p>
           </div>
           <div className="period-tabs">
-            <button>24 Jam</button>
+            <button className="active">24 Jam</button>
             <button>7 Hari</button>
             <button>30 Hari</button>
           </div>
@@ -99,10 +141,7 @@ function Overview() {
           series={[
             {
               name: "Suhu",
-              data: [
-                24, 25, 24.7, 26.2, 25.5, 27.1, 26.3, 27.5, 27.1, 28.2, 27.8,
-                28.6,
-              ],
+              data: [24, 25, 24.7, 26.2, 25.5, 27.1, 26.3, 27.5, 27.1, 28.2, 27.8, 28.6],
             },
             {
               name: "Kelembapan",
@@ -111,6 +150,7 @@ function Overview() {
           ]}
         />
       </section>
+
       <section className="panel webcam-preview">
         <div className="panel-heading">
           <div>
@@ -131,6 +171,7 @@ function Overview() {
           <small>1920 × 1080</small>
         </div>
       </section>
+
       <section className="panel table-panel">
         <div className="panel-heading">
           <div>
